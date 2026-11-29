@@ -1,6 +1,7 @@
 #include "tt.hpp"
 #include <algorithm>  // For std::min
 #include <thread>
+#include <vector>
 
 namespace Clockwork {
 
