@@ -1297,7 +1297,20 @@ Value Worker::adj_shuffle(const Position& pos, Value value) {
     if (m_searcher.settings.datagen) {
         return value;
     }
-
+    // Material scaling
+    const i32 np_mat = tuned::knight_scale_val
+                       * (pos.i32piece_count(Color::White, PieceType::Knight)
+                          + pos.i32piece_count(Color::Black, PieceType::Knight))
+                     + tuned::bishop_scale_val
+                         * (pos.i32piece_count(Color::White, PieceType::Bishop)
+                            + pos.i32piece_count(Color::Black, PieceType::Bishop))
+                     + tuned::rook_scale_val
+                         * (pos.i32piece_count(Color::White, PieceType::Rook)
+                            + pos.i32piece_count(Color::Black, PieceType::Rook))
+                     + tuned::queen_scale_val
+                         * (pos.i32piece_count(Color::White, PieceType::Queen)
+                            + pos.i32piece_count(Color::Black, PieceType::Queen));
+    value = (value * (tuned::mat_scale_base + np_mat)) / 32768;
     // Scale down the value when the fifty-move counter is high.
     i32 clock = pos.get_50mr_counter();
     value     = value * (tuned::adj_shuffle_div - clock) / tuned::adj_shuffle_div;
