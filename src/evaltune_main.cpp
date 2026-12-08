@@ -668,6 +668,8 @@ void print_params() {
     std::cout << std::endl;
     std::cout << "inline const PParam ROOK_LINEUP = " << ROOK_LINEUP << ";" << std::endl;
     std::cout << std::endl;
+    print_2d_array("IMBALANCE", IMBALANCE);
+    std::cout << std::endl;
 
 
     printPsqtArray("PAWN_PSQT", PAWN_PSQT);

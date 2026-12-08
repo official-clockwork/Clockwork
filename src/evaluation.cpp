@@ -639,11 +639,79 @@ PScore evaluate_sf_space(const Position& pos, const EvalData& data, i32 blocked_
     return mul_div(SPACE_VAL, bonus * weight * weight, 1024);
 }
 
+// SFC-style mat imbalance: sum_ij of IMBALANCE[i][j] * d_i * (t_j - REF_j) / 16, with d being w-b and t being w+b count of {bishop pair, P, N, B, R, Q}.
+// 1/16 units for resolution and tuning stability, which keeps it nearly uncorrelated with the material values.
+PScore compute_imbalance(const EvalData& data) {
+    // Cap the counts to startpos's count
+    constexpr std::array<i32, 6> REF = {0, 8, 1, 2, 2, 1};
+    constexpr std::array<i32, 6> CAP = {1, 8, 2, 2, 2, 1};
+
+    auto count = [&](Color c, usize k) -> i32 {
+        if (k == 0) {
+            return data.piece_count(c, PieceType::Bishop) >= 2;
+        }
+        return std::min(data.piece_count(c, static_cast<PieceType>(k)), CAP[k]);
+    };
+
+    std::array<i32, 6> d{};
+    std::array<i32, 6> t{};
+    for (usize k = 0; k < 6; k++) {
+        d[k] = count(Color::White, k) - count(Color::Black, k);
+        t[k] = count(Color::White, k) + count(Color::Black, k) - REF[k];
+    }
+
+    PScore eval = PSCORE_ZERO;
+    for (usize i = 0; i < 6; i++) {
+        if (d[i] == 0) {
+            continue;
+        }
+        for (usize j = 0; j < 6; j++) {
+            if ((i == j && (i == 0 || i == 3 || i == 5)) || (i == 3 && j == 0)) {
+                continue;
+            }
+            eval += mul_div(IMBALANCE[i][j], d[i] * t[j], 16);
+        }
+    }
+    return eval;
+}
+
 template<Color color>
 PScore king_safety_activation(PScore& king_safety_score) {
     // Apply sigmoid activation to king safety score
     PScore activated = KING_SAFETY_ACTIVATION(king_safety_score);
     return activated;
+}
+
+PScore evaluate_imbalance(const EvalData& data) {
+#ifdef EVAL_TUNING
+    // No cache for eval tune
+    return compute_imbalance(data);
+#else
+    // imbalance cache in inference for speed
+    struct Entry {
+        u64    key;
+        PScore value;
+    };
+    // TODO: check if this is better suited to be on m_td
+    thread_local std::array<Entry, 1024> cache{};
+
+    // construct key
+    u64 key = 1;
+    for (Color c : {Color::White, Color::Black}) {
+        for (PieceType pt : {PieceType::Pawn, PieceType::Knight, PieceType::Bishop, PieceType::Rook,
+                             PieceType::Queen}) {
+            key = (key << 4) | static_cast<u64>(data.piece_count(c, pt));
+        }
+    }
+    // linhash
+    Entry& entry = cache[(key * 0x9E3779B97F4A7C15ULL) >> 54];
+    if (entry.key != key) {
+        // cache if not
+        entry = {key, compute_imbalance(data)};
+    }
+    // bang
+    return entry.value;
+#endif
 }
 
 PScore apply_winnable(const Position& pos, PScore& score, i32 phase) {
@@ -731,6 +799,8 @@ Score evaluate_white_pov(const Position& pos, const PsqtState& psqt_state) {
     i32 phase = std::min<i32>(white_phase + black_phase, 24);
 
     PScore eval = psqt_state.score();  // Used for linear components
+
+    eval += evaluate_imbalance(eval_data);
 
     // pawn eval
     auto [white_pawn_eval, white_passers] = evaluate_pawns<Color::White>(pos, eval_data);
