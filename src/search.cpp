@@ -681,6 +681,10 @@ Value Worker::search(
             if (verification >= beta) {
                 return null_score;
             }
+
+        }
+        else if (null_score >= beta - 60){
+            depth--;
         }
     }
 
