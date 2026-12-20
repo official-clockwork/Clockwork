@@ -682,8 +682,7 @@ Value Worker::search(
                 return null_score;
             }
 
-        }
-        else if (null_score >= beta - 60){
+        } else if (null_score >= beta - 60) {
             depth--;
         }
     }
