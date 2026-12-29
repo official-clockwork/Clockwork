@@ -154,17 +154,25 @@ std::pair<Move, i32> MovePicker::pick_next(MoveList& moves) {
         }
     }
 
-    usize best_idx = indices_array[best_vectorized_index];
+    usize best_idx   = indices_array[best_vectorized_index];
+    i32   best_score = values_array[best_vectorized_index];
 
     for (; i < moves.size(); i++) {
-        if (m_scores[i] > m_scores[best_idx]) {
-            best_idx = i;
+        if (m_scores[i] > best_score) {
+            best_score = m_scores[i];
+            best_idx   = i;
         }
     }
 
-    std::swap(m_scores[m_current_index], m_scores[best_idx]);
-    std::swap(moves[m_current_index], moves[best_idx]);
-    return {moves[m_current_index], m_scores[m_current_index++]};
+    const Move best_move = moves[best_idx];
+
+    if (best_idx != m_current_index) {
+        std::swap(m_scores[m_current_index], m_scores[best_idx]);
+        std::swap(moves[m_current_index], moves[best_idx]);
+    }
+
+    m_current_index++;
+    return {best_move, best_score};
 }
 
 Move RandomMovePicker::next() {
