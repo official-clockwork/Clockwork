@@ -145,6 +145,9 @@ void History::update_correction_history(
     if (i32* cont_corr = get_cont_corr_slot<1, 3>(ply, ss)) {
         update_entry(*cont_corr);
     }
+    if (i32* cont_corr = get_cont_corr_slot<1, 4>(ply, ss)) {
+        update_entry(*cont_corr);
+    }
 }
 
 i32 History::get_correction(const Position& pos, i32 ply, const Search::Stack* ss) const {
@@ -172,6 +175,9 @@ i32 History::get_correction(const Position& pos, i32 ply, const Search::Stack* s
         correction += *cont_corr;
     }
     if (const i32* cont_corr = get_cont_corr_slot<1, 3>(ply, ss)) {
+        correction += *cont_corr;
+    }
+    if (const i32* cont_corr = get_cont_corr_slot<1, 4>(ply, ss)) {
         correction += *cont_corr;
     }
 
