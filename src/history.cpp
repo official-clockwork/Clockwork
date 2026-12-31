@@ -90,12 +90,19 @@ void History::update_noisy_stats(const Position& pos, Move move, i32 bonus) {
                       bonus);
 }
 
+template<i32 ply1, i32 ply2>
 static i32* get_cont_corr_slot(i32 ply, const Search::Stack* ss) {
-    if (ply < 2 || (ss - 2)->cont_corr_entry == nullptr || (ss - 1)->move == Move::none()) {
+    // This has been done to generalize to any ply1/ply2 by sharing the table where it makes sense
+    // in particular, (ply1 & 1) and (ply2 & 1) are parity indices (essentially nstm)
+    static_assert(0 < ply1 && ply1 < ply2);
+    if (ply < ply2 || (ss - ply2)->cont_corr_entry == nullptr
+        || (ss - ply1)->move == Move::none()) {
         return nullptr;
     }
-    usize prev_pt = static_cast<usize>((ss - 1)->moved_piece) - static_cast<usize>(PieceType::Pawn);
-    return &(*(ss - 2)->cont_corr_entry)[prev_pt][(ss - 1)->move.to().raw];
+    usize prev_pt =
+      static_cast<usize>((ss - ply1)->moved_piece) - static_cast<usize>(PieceType::Pawn);
+    return &(
+      *(ss - ply2)->cont_corr_entry)[ply2 & 1][ply1 & 1][prev_pt][(ss - ply1)->move.to().raw];
 }
 
 void History::update_correction_history(
@@ -132,7 +139,10 @@ void History::update_correction_history(
     update_entry(m_non_pawn_corr_hist[1][side_index][black_non_pawn_index]);
     update_entry(m_major_corr_hist[side_index][major_index]);
     update_entry(m_minor_corr_hist[side_index][minor_index]);
-    if (i32* cont_corr = get_cont_corr_slot(ply, ss)) {
+    if (i32* cont_corr = get_cont_corr_slot<1, 2>(ply, ss)) {
+        update_entry(*cont_corr);
+    }
+    if (i32* cont_corr = get_cont_corr_slot<1, 3>(ply, ss)) {
         update_entry(*cont_corr);
     }
 }
@@ -158,7 +168,10 @@ i32 History::get_correction(const Position& pos, i32 ply, const Search::Stack* s
     correction += m_non_pawn_corr_hist[1][side_index][black_non_pawn_index];
     correction += m_major_corr_hist[side_index][major_index];
     correction += m_minor_corr_hist[side_index][minor_index];
-    if (const i32* cont_corr = get_cont_corr_slot(ply, ss)) {
+    if (const i32* cont_corr = get_cont_corr_slot<1, 2>(ply, ss)) {
+        correction += *cont_corr;
+    }
+    if (const i32* cont_corr = get_cont_corr_slot<1, 3>(ply, ss)) {
         correction += *cont_corr;
     }
 
